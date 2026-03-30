@@ -1,0 +1,12 @@
+{
+  "name": "openclaw-router",
+  "version": "2.0.0",
+  "description": "Deterministic task dispatcher — reads CP registry, spawns workers, enforces timeouts. Zero LLM.",
+  "main": "router.js",
+  "scripts": {
+    "start": "node router.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1"
+  }
+}
