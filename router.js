@@ -115,6 +115,23 @@ async function cpEvent(taskId, event_type, payload = {}) {
   } catch (_) { /* best-effort */ }
 }
 
+// ─── Memory context injection ─────────────────────────────────────────────────
+async function buildPromptWithMemory(taskType, basePrompt, taskScope) {
+  try {
+    const scope = taskScope || taskType || 'global';
+    const memRes = await fetch(
+      `${CP_URL}/memory/context?scope=${encodeURIComponent(scope)}&include_global=true&limit=15`
+    );
+    const memData = await memRes.json();
+    if (memData.context_block) {
+      return `${memData.context_block}\n\n---\n\n${basePrompt}`;
+    }
+  } catch (err) {
+    console.warn('[Router] Memory fetch failed, spawning without memory context:', err.message);
+  }
+  return basePrompt;
+}
+
 // ─── Build environment for spawned worker ────────────────────────────────────
 function buildWorkerEnv(task, registry) {
   return {
@@ -137,11 +154,17 @@ function buildWorkerEnv(task, registry) {
 }
 
 // ─── Spawn a worker process ───────────────────────────────────────────────────
-function spawnWorker(task, registry) {
+async function spawnWorker(task, registry) {
   const taskId      = task.id;
   const scriptPath  = registry.worker_script;
   const timeoutSec  = registry.timeout_seconds || 300;
-  const env         = buildWorkerEnv(task, registry);
+
+  // Inject memory context into the task brief before spawning
+  const basePrompt = task.briefing || task.brief || '';
+  const enrichedBrief = await buildPromptWithMemory(task.task_type, basePrompt, task.task_type);
+  const enrichedTask = { ...task, briefing: enrichedBrief, brief: enrichedBrief };
+
+  const env = buildWorkerEnv(enrichedTask, registry);
 
   log('info', 'Spawning worker', {
     taskId,
